@@ -10,16 +10,20 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Городок на поверхности вокруг спавна, x и z от -20 до 20. */
+/** Городок на поверхности вокруг спавна, x и z от -R до R. */
 public final class Town {
     private Town() {}
 
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    private static final String NPC_TAG = "shahta_npc";
+    public static final int R = 30;
+    private static final int VERSION = 2;
+    static final String NPC_TAG = "shahta_npc";
+    static final String VERSION_TAG = "shahta_v2";
     private static final String SITE_TAG = "shahta_site_";
     /** Особые "сайты" NPC: не открывают браузер, а телепортируют. */
     private static final int TO_MINE = 100;
@@ -36,15 +40,18 @@ public final class Town {
         ShahtaData data = ShahtaData.get(player.server);
         ServerLevel level = player.server.overworld();
         BlockPos spawn = level.getSharedSpawnPos();
-        if (!data.townBuilt) {
-            level.getChunk(spawn);
-            int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ()) - 1;
-            data.townY = Math.max(ground, 40);        // выше шахты
+        if (data.townVersion < VERSION) {
+            if (!data.townBuilt) {
+                level.getChunk(spawn);
+                int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ()) - 1;
+                data.townY = Math.max(ground, 40);        // выше шахты
+            }
             BlockPos c = new BlockPos(spawn.getX(), data.townY, spawn.getZ());
             build(level, c);
             npc(level, Mine.origin(player).offset(-2, 1, -1), 180f, "Проводник в городок",
                     VillagerProfession.MASON, TO_TOWN);
             data.townBuilt = true;
+            data.townVersion = VERSION;
             data.setDirty();
         }
         return new BlockPos(spawn.getX(), data.townY, spawn.getZ());
@@ -79,6 +86,7 @@ public final class Town {
         v.setCustomName(Component.literal(name));
         v.setCustomNameVisible(true);
         v.addTag(NPC_TAG);
+        v.addTag(VERSION_TAG);
         v.addTag(SITE_TAG + site);
         level.addFreshEntity(v);
     }
@@ -92,44 +100,77 @@ public final class Town {
     }
 
     private static void build(ServerLevel level, BlockPos c) {
-        BlockState hedge = Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-        // ровная площадка, дороги, площадь
-        for (int x = -20; x <= 20; x++) {
-            for (int z = -20; z <= 20; z++) {
+        // ровная площадка, дороги, площадь, крепостная стена с воротами
+        for (int x = -R; x <= R; x++) {
+            for (int z = -R; z <= R; z++) {
                 for (int y = -4; y < 0; y++) set(level, c, x, y, z, Blocks.DIRT);
-                for (int y = 1; y <= 16; y++) set(level, c, x, y, z, Blocks.AIR);
-                boolean plaza = Math.abs(x) <= 5 && Math.abs(z) <= 5;
+                for (int y = 1; y <= 18; y++) set(level, c, x, y, z, Blocks.AIR);
+                boolean plaza = Math.abs(x) <= 6 && Math.abs(z) <= 6;
                 boolean road = Math.abs(x) <= 1 || Math.abs(z) <= 1;
-                set(level, c, x, 0, z, plaza ? Blocks.STONE_BRICKS : road ? Blocks.DIRT_PATH : Blocks.GRASS_BLOCK);
-                boolean edge = Math.abs(x) == 20 || Math.abs(z) == 20;
-                if (edge) set(level, c, x, 1, z, hedge);
+                Block ground = plaza ? ((x + z & 1) == 0 ? Blocks.STONE_BRICKS : Blocks.POLISHED_ANDESITE)
+                        : road ? Blocks.DIRT_PATH : Blocks.GRASS_BLOCK;
+                set(level, c, x, 0, z, ground);
+                boolean edge = Math.abs(x) == R || Math.abs(z) == R;
+                if (!edge || road) continue;
+                for (int y = 1; y <= 3; y++) set(level, c, x, y, z, Blocks.STONE_BRICKS);
+                if (((x + z) & 1) == 0) set(level, c, x, 4, z, Blocks.STONE_BRICKS);
+                if (Math.floorMod(x + z, 8) == 0) set(level, c, x, 4, z, Blocks.LANTERN);
             }
         }
+        // угловые башни
+        for (int x : new int[]{-R + 1, R - 1}) {
+            for (int z : new int[]{-R + 1, R - 1}) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        for (int y = 1; y <= 7; y++) set(level, c, x + dx, y, z + dz, Blocks.COBBLESTONE);
+                        set(level, c, x + dx, 8, z + dz, Blocks.DARK_OAK_PLANKS);
+                    }
+                }
+                set(level, c, x, 9, z, Blocks.SEA_LANTERN);
+            }
+        }
+        // скамейки у фонтана
+        for (int i = -1; i <= 1; i++) {
+            set(level, c, i, 1, 4, Blocks.SPRUCE_SLAB);
+            set(level, c, 4, 1, i, Blocks.SPRUCE_SLAB);
+            set(level, c, -4, 1, i, Blocks.SPRUCE_SLAB);
+        }
+        farm(level, c, 22, 10);
+        pond(level, c, 22, -10);
+        for (int x : new int[]{-23, 23}) {
+            for (int z : new int[]{-21, 21}) tree(level, c, x, z);
+        }
+        for (int x : new int[]{-12, 12}) tree(level, c, x, -23);
+        tree(level, c, -12, 23);
+        tree(level, c, 12, 23);
+        tree(level, c, -23, -10);
+        house(level, c, -22, 9, Blocks.BIRCH_PLANKS, Blocks.STRIPPED_BIRCH_LOG, Blocks.ORANGE_TERRACOTTA,
+                "Повар: доставка еды", VillagerProfession.BUTCHER, 7, Blocks.SMOKER);
         fountain(level, c);
         for (int x : new int[]{-5, 5}) {
             for (int z : new int[]{-5, 5}) lamp(level, c, x, z);
         }
-        for (int d : new int[]{-13, 13}) {
+        for (int d : new int[]{-12, 12, -24, 24}) {
             lamp(level, c, d, -3);
             lamp(level, c, d, 3);
             lamp(level, c, -3, d);
             lamp(level, c, 3, d);
         }
         // цветы вдоль дорог
-        for (int i = 7; i <= 17; i += 2) {
+        for (int i = 8; i <= 20; i += 2) {
             for (int s : new int[]{-1, 1}) {
                 set(level, c, s * 2, 1, i, Blocks.POPPY);
                 set(level, c, s * 2, 1, -i, Blocks.DANDELION);
             }
         }
 
-        house(level, c, -11, 11, Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.BRICKS,
+        house(level, c, -11, 12, Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.BRICKS,
                 "Торговец", VillagerProfession.FARMER, 1, Blocks.BARREL);
-        house(level, c, 11, 11, Blocks.STONE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES,
+        house(level, c, 11, 12, Blocks.STONE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES,
                 "Кузнец", VillagerProfession.TOOLSMITH, 2, Blocks.ANVIL);
-        house(level, c, -11, -11, Blocks.RED_CONCRETE, Blocks.GOLD_BLOCK, Blocks.BLACK_CONCRETE,
+        house(level, c, -11, -12, Blocks.RED_CONCRETE, Blocks.GOLD_BLOCK, Blocks.BLACK_CONCRETE,
                 "Крупье из казино", VillagerProfession.LIBRARIAN, 4, Blocks.JUKEBOX);
-        house(level, c, 11, -11, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.AMETHYST_BLOCK,
+        house(level, c, 11, -12, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.AMETHYST_BLOCK,
                 "Маг", VillagerProfession.CLERIC, 5, Blocks.ENCHANTING_TABLE);
 
         // тренировочный навес
@@ -155,6 +196,46 @@ public final class Town {
         for (int z = -17; z <= -13; z++) set(level, c, 2, 1, z, Blocks.RAIL);
         set(level, c, -2, 1, -17, Blocks.RAW_IRON_BLOCK);
         npc(level, c.offset(0, 1, -15), 0f, "Шахтёр: в шахту", VillagerProfession.MASON, TO_MINE);
+    }
+
+    private static void farm(ServerLevel level, BlockPos c, int cx, int cz) {
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                if (Math.abs(x) == 4 || Math.abs(z) == 4) {
+                    set(level, c, cx + x, 0, cz + z, Blocks.STRIPPED_OAK_LOG);
+                } else if (x == 0) {
+                    set(level, c, cx + x, 0, cz + z, Blocks.WATER);
+                } else {
+                    set(level, c, cx + x, 0, cz + z, Blocks.FARMLAND);
+                    Block crop = x < 0 ? Blocks.WHEAT : Blocks.CARROTS;
+                    set(level, c, cx + x, 1, cz + z, crop.defaultBlockState().setValue(CropBlock.AGE, 7));
+                }
+            }
+        }
+    }
+
+    private static void pond(ServerLevel level, BlockPos c, int cx, int cz) {
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                int d = x * x + z * z;
+                if (d <= 16) set(level, c, cx + x, 0, cz + z, Blocks.WATER);
+                else if (d <= 27) set(level, c, cx + x, 0, cz + z, Blocks.SAND);
+            }
+        }
+        set(level, c, cx - 1, 1, cz + 1, Blocks.LILY_PAD);
+        set(level, c, cx + 2, 1, cz - 1, Blocks.LILY_PAD);
+    }
+
+    private static void tree(ServerLevel level, BlockPos c, int x, int z) {
+        BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int y = 4; y <= 6; y++) {
+                    if (Math.abs(dx) + Math.abs(dz) + (y - 4) <= 3) set(level, c, x + dx, y, z + dz, leaves);
+                }
+            }
+        }
+        for (int y = 1; y <= 5; y++) set(level, c, x, y, z, Blocks.OAK_LOG);
     }
 
     private static void fountain(ServerLevel level, BlockPos c) {

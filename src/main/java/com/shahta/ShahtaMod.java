@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -21,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -30,6 +32,9 @@ public class ShahtaMod implements ModInitializer {
 
     public static Item TABLET;
     public static Item LAPTOP;
+    public static Item TV;
+    public static Item REMOTE;
+    private static long lastDay = -1;
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
@@ -45,12 +50,23 @@ public class ShahtaMod implements ModInitializer {
     @Override
     public void onInitialize() {
         TABLET = Registry.register(BuiltInRegistries.ITEM, id("tablet"),
-                new DeviceItem(new Item.Properties().stacksTo(1), false));
+                new DeviceItem(new Item.Properties().stacksTo(1)));
+        Pickaxes.register();
+        Blocks2.register();
         LAPTOP = Registry.register(BuiltInRegistries.ITEM, id("laptop"),
-                new DeviceItem(new Item.Properties().stacksTo(1), true));
+                new LaptopItem(Blocks2.LAPTOP, new Item.Properties().stacksTo(1)));
+        TV = Registry.register(BuiltInRegistries.ITEM, id("tv"),
+                new BlockItem(Blocks2.TV, new Item.Properties()));
+        REMOTE = Registry.register(BuiltInRegistries.ITEM, id("remote"),
+                new RemoteItem(new Item.Properties().stacksTo(1)));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> {
             entries.accept(TABLET);
             entries.accept(LAPTOP);
+            entries.accept(TV);
+            entries.accept(REMOTE);
+            entries.accept(Pickaxes.EMERALD);
+            entries.accept(Pickaxes.RUBY);
+            entries.accept(Pickaxes.COSMIC);
         });
 
         PayloadTypeRegistry.playS2C().register(Payloads.Sync.TYPE, Payloads.Sync.CODEC);
@@ -78,14 +94,41 @@ public class ShahtaMod implements ModInitializer {
 
         // Чары на игрока: обновляем эффекты раз в 2 секунды
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (server.getTickCount() % 40 != 0) return;
+            int tick = server.getTickCount();
+
+            // новый день: обновляем данные и объявляем чёрную пятницу
+            long day = server.overworld().getDayTime() / 24000;
+            if (day != lastDay) {
+                lastDay = day;
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    Shop.sync(player, 0);
+                    if (Shop.blackFriday(player)) {
+                        Shop.say(player, "§cЧЁРНАЯ ПЯТНИЦА! Скидка " + Week.DISCOUNT + "% на все улучшения!");
+                    }
+                }
+            }
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                Shop.applyPerks(player);
+                if (tick % 10 == 0) Shop.restoreEnchants(player);
+                if (tick % 40 == 0) Shop.applyPerks(player);
+                if (tick % 100 == 0) Shop.autoSell(player);
             }
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-            if (player instanceof ServerPlayer serverPlayer) Drill.onBreak(serverPlayer, pos);
+            if (player instanceof ServerPlayer serverPlayer) {
+                Loot.onBreak(serverPlayer, pos);
+                Drill.onBreak(serverPlayer, pos);
+            }
+        });
+
+        // защита карты: ломать можно только в забое
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
+                !(player instanceof ServerPlayer serverPlayer) || Protection.canBreak(serverPlayer, pos, state));
+
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> Protection.onEntityLoad(entity));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            Loot.tick();
+            Protection.tick(server);
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->

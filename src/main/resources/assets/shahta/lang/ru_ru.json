@@ -1,5 +1,13 @@
 {
   "item.shahta.tablet": "Планшет",
   "item.shahta.laptop": "Ноутбук",
-  "enchantment.shahta.drill": "Бур"
+  "enchantment.shahta.drill": "Бур",
+  "block.shahta.laptop": "Ноутбук",
+  "block.shahta.tv": "Телевизор",
+  "item.shahta.remote": "Пульт",
+  "item.shahta.emerald_pickaxe": "Изумрудная кирка",
+  "item.shahta.ruby_pickaxe": "Рубиновая кирка",
+  "item.shahta.cosmic_pickaxe": "Космическая кирка",
+  "enchantment.shahta.smelter": "Автоплавка",
+  "enchantment.shahta.magnet": "Магнит"
 }

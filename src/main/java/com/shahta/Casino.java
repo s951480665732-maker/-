@@ -30,8 +30,8 @@ public final class Casino {
             else if (a == b || b == c || a == c) win = bet;          // пара: ставка возвращается
             else win = 0;
         } else if (parts[0].equals("coin")) {
-            profile.reels = new int[0];
             win = random.nextInt(100) < 47 ? bet * 2L : 0;           // шанс 47%
+            profile.reels = new int[]{win > 0 ? 1 : 0};              // 1 = орёл, 0 = решка
         } else {
             return;
         }
@@ -40,5 +40,8 @@ public final class Casino {
         if (win > bet) profile.casinoText = "§aВыигрыш: " + win + " $";
         else if (win == bet) profile.casinoText = "§eСтавка вернулась";
         else profile.casinoText = "§cПроигрыш: " + bet + " $";
+        if (parts[0].equals("coin")) {
+            profile.casinoText = (win > 0 ? "§aОрёл! " : "§cРешка. ") + profile.casinoText;
+        }
     }
 }

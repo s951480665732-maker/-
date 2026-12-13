@@ -27,6 +27,22 @@ public final class Shop {
     public static final ResourceKey<Enchantment> DRILL =
             ResourceKey.create(Registries.ENCHANTMENT, ShahtaMod.id("drill"));
 
+    public static final ResourceKey<Enchantment> SMELTER =
+            ResourceKey.create(Registries.ENCHANTMENT, ShahtaMod.id("smelter"));
+    public static final ResourceKey<Enchantment> MAGNET =
+            ResourceKey.create(Registries.ENCHANTMENT, ShahtaMod.id("magnet"));
+
+    public static int enchantLevel(ServerPlayer player, ItemStack stack, String key) {
+        Holder<Enchantment> holder = player.registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantKey(key));
+        return EnchantmentHelper.getItemEnchantmentLevel(holder, stack);
+    }
+
+    /** Бонус к продаже: репутация + улучшение "Торговец". */
+    public static int bonus(ShahtaData data, ShahtaData.Profile profile) {
+        return profile.bonus() + data.trader * 5;
+    }
+
     public static ResourceKey<Enchantment> enchantKey(String key) {
         return switch (key) {
             case "drill" -> DRILL;
@@ -34,12 +50,14 @@ public final class Shop {
             case "fortune" -> Enchantments.FORTUNE;
             case "unbreaking" -> Enchantments.UNBREAKING;
             case "mending" -> Enchantments.MENDING;
+            case "smelter" -> SMELTER;
+            case "magnet" -> MAGNET;
             default -> null;
         };
     }
 
     public static void handle(ServerPlayer player, String action) {
-        boolean laptop = has(player, ShahtaMod.LAPTOP);
+        boolean laptop = has(player, ShahtaMod.LAPTOP) || nearLaptop(player);
         if (!laptop && !has(player, ShahtaMod.TABLET)) return;
 
         ShahtaData data = ShahtaData.get(player.server);
@@ -48,16 +66,13 @@ public final class Shop {
         String arg = parts.length > 1 ? parts[1] : "";
 
         switch (parts[0]) {
-            case "sell" -> sell(player, profile, arg);
+            case "sell" -> sell(player, profile, arg, false);
+            case "autosell" -> toggleAutoSell(player);
             case "pickaxe" -> upgradePickaxe(player, profile);
             case "ench" -> { if (laptop) enchant(player, profile, arg); }
             case "perk" -> { if (laptop) buyPerk(player, profile, arg); }
-            case "luck" -> {
-                if (data.luck < Catalog.LUCK.max() && pay(player, profile, Catalog.LUCK.price(data.luck + 1))) {
-                    data.luck++;
-                    say(player, "Богатство шахты: " + data.luck + ". Обнови шахту!");
-                }
-            }
+            case "mineup" -> buyMineUpgrade(player, data, profile, arg);
+            case "food" -> buyFood(player, profile, arg);
             case "refill" -> Mine.refillByPlayer(player);
             case "casino" -> Casino.play(player, profile, arg);
             case "mine" -> Mine.teleportToMine(player);
@@ -68,7 +83,7 @@ public final class Shop {
         sync(player, 0);
     }
 
-    private static void sell(ServerPlayer player, ShahtaData.Profile profile, String what) {
+    private static void sell(ServerPlayer player, ShahtaData.Profile profile, String what, boolean quiet) {
         Inventory inv = player.getInventory();
         long total = 0;
         for (Catalog.Sale sale : Catalog.SALES) {
@@ -83,19 +98,70 @@ public final class Shop {
             }
         }
         if (total == 0) {
-            say(player, "Нечего продавать");
+            if (!quiet) say(player, "Нечего продавать");
             return;
         }
-        total += total * profile.bonus() / 100;
+        total += total * bonus(ShahtaData.get(player.server), profile) / 100;
         profile.money += total;
         profile.earned += total;
-        say(player, "Продано на " + total + " $");
+        if (!quiet) say(player, "Продано на " + total + " $");
+    }
+
+    private static void buyMineUpgrade(ServerPlayer player, ShahtaData data, ShahtaData.Profile profile, String key) {
+        for (Catalog.Upgrade up : Catalog.MINE_UPGRADES) {
+            if (!up.key().equals(key)) continue;
+            int level = switch (key) {
+                case "size" -> data.size;
+                case "luck" -> data.luck;
+                case "trader" -> data.trader;
+                default -> data.cooldown;
+            };
+            if (level >= up.max()) {
+                say(player, "Уже максимум");
+                return;
+            }
+            if (!pay(player, profile, up.price(level + 1))) return;
+            switch (key) {
+                case "size" -> {
+                    data.size++;
+                    Mine.expand(player);
+                }
+                case "luck" -> data.luck++;
+                case "trader" -> data.trader++;
+                default -> data.cooldown++;
+            }
+            say(player, up.name() + ": " + (level + 1));
+        }
+    }
+
+    private static void buyFood(ServerPlayer player, ShahtaData.Profile profile, String index) {
+        for (int i = 0; i < Catalog.FOODS.length; i++) {
+            if (!index.equals(String.valueOf(i))) continue;
+            Catalog.Food food = Catalog.FOODS[i];
+            if (!pay(player, profile, food.price())) return;
+            give(player, new ItemStack(food.item(), food.count()));
+            say(player, "Курьер доставил: " + food.name());
+        }
+    }
+
+    /** Самая сильная кирка в инвентаре. */
+    public static int bestPickaxe(net.minecraft.world.entity.player.Player player) {
+        Inventory inv = player.getInventory();
+        int best = -1, bestTier = -1;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            int tier = tierOf(inv.getItem(i).getItem());
+            if (tier > bestTier) {
+                bestTier = tier;
+                best = i;
+            }
+        }
+        return best;
     }
 
     private static void upgradePickaxe(ServerPlayer player, ShahtaData.Profile profile) {
-        int slot = findPickaxe(player);
+        int slot = bestPickaxe(player);
         if (slot < 0) {
-            say(player, "Нет кирки! Напиши /shahta kit");
+            say(player, "Нет кирки! Перезайди в мир");
             return;
         }
         ItemStack old = player.getInventory().getItem(slot);
@@ -108,6 +174,7 @@ public final class Shop {
         ItemStack better = new ItemStack(Catalog.PICKAXES[tier + 1]);
         better.set(DataComponents.ENCHANTMENTS, old.getEnchantments());
         player.getInventory().setItem(slot, better);
+        profile.tier = Math.max(profile.tier, tier + 1);
         say(player, "Кирка улучшена!");
     }
 
@@ -129,6 +196,7 @@ public final class Shop {
             }
             if (!pay(player, profile, up.price(next))) return;
             stack.enchant(holder, next);
+            profile.enchants.putInt(key, next);
             say(player, up.name() + " " + next);
         }
     }
@@ -148,6 +216,67 @@ public final class Shop {
         }
     }
 
+    public static void toggleAutoSell(ServerPlayer player) {
+        ShahtaData data = ShahtaData.get(player.server);
+        ShahtaData.Profile profile = data.profile(player.getUUID());
+        profile.autoSell = !profile.autoSell;
+        data.setDirty();
+        say(player, profile.autoSell ? "Автопродажа включена" : "Автопродажа выключена");
+        sync(player, 0);
+    }
+
+    public static void autoSell(ServerPlayer player) {
+        ShahtaData data = ShahtaData.get(player.server);
+        ShahtaData.Profile profile = data.profile(player.getUUID());
+        if (!profile.autoSell || Catalog.value(player.getInventory(), 0) == 0) return;
+        sell(player, profile, "all", true);
+        data.setDirty();
+        sync(player, 0);
+    }
+
+    /** Купленные чары запоминаются и возвращаются на любую новую кирку. */
+    public static void restoreEnchants(ServerPlayer player) {
+        ShahtaData data = ShahtaData.get(player.server);
+        ShahtaData.Profile profile = data.profile(player.getUUID());
+        Inventory inv = player.getInventory();
+        int slot = bestPickaxe(player);
+        if (slot >= 0 && tierOf(inv.getItem(slot).getItem()) > profile.tier) {
+            profile.tier = tierOf(inv.getItem(slot).getItem());
+            data.setDirty();
+        }
+        for (Catalog.Upgrade up : Catalog.ENCHANTS) {
+            Holder<Enchantment> holder = player.registryAccess()
+                    .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantKey(up.key()));
+            int best = profile.enchants.getInt(up.key());
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.is(ItemTags.PICKAXES)) {
+                    best = Math.max(best, EnchantmentHelper.getItemEnchantmentLevel(holder, stack));
+                }
+            }
+            if (best == 0) continue;
+            if (best != profile.enchants.getInt(up.key())) {
+                profile.enchants.putInt(up.key(), best);
+                data.setDirty();
+            }
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.is(ItemTags.PICKAXES) && EnchantmentHelper.getItemEnchantmentLevel(holder, stack) < best) {
+                    stack.enchant(holder, best);
+                }
+            }
+        }
+    }
+
+    private static boolean nearLaptop(ServerPlayer player) {
+        net.minecraft.core.BlockPos center = player.blockPosition();
+        for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(
+                center.offset(-6, -4, -6), center.offset(6, 4, 6))) {
+            if (player.level().getBlockState(pos).is(Blocks2.LAPTOP)) return true;
+        }
+        return false;
+    }
+
     public static void applyPerks(ServerPlayer player) {
         CompoundTag perks = ShahtaData.get(player.server).profile(player.getUUID()).perks;
         effect(player, MobEffects.MOVEMENT_SPEED, perks.getInt("speed"));
@@ -157,15 +286,21 @@ public final class Shop {
         effect(player, MobEffects.HEALTH_BOOST, perks.getInt("health"));
         effect(player, MobEffects.FIRE_RESISTANCE, perks.getInt("fire"));
         effect(player, MobEffects.DAMAGE_RESISTANCE, perks.getInt("resist"));
+        effect(player, MobEffects.DAMAGE_BOOST, perks.getInt("strength"));
+        effect(player, MobEffects.REGENERATION, perks.getInt("regen"));
+        effect(player, MobEffects.WATER_BREATHING, perks.getInt("water"));
     }
 
     private static void effect(ServerPlayer player, Holder<MobEffect> effect, int level) {
-        if (level > 0) {
+        MobEffectInstance current = player.getEffect(effect);
+        boolean fresh = current != null && current.getAmplifier() >= level - 1 && current.getDuration() > 240;
+        if (level > 0 && !fresh) {
             player.addEffect(new MobEffectInstance(effect, 400, level - 1, true, false, true));
         }
     }
 
-    private static boolean pay(ServerPlayer player, ShahtaData.Profile profile, int price) {
+    private static boolean pay(ServerPlayer player, ShahtaData.Profile profile, int basePrice) {
+        int price = Week.price(basePrice, blackFriday(player));
         if (profile.money < price) {
             say(player, "Не хватает денег: нужно " + price + " $");
             return false;
@@ -199,10 +334,32 @@ public final class Shop {
         return false;
     }
 
+    public static boolean blackFriday(ServerPlayer player) {
+        var world = player.server.overworld();
+        return Week.isBlackFriday(world.getSeed(), world.getDayTime());
+    }
+
     public static void giveKit(ServerPlayer player) {
-        if (findPickaxe(player) < 0) give(player, new ItemStack(Items.WOODEN_PICKAXE));
+        if (findPickaxe(player) < 0) {
+            int tier = ShahtaData.get(player.server).profile(player.getUUID()).tier;
+            give(player, new ItemStack(Catalog.PICKAXES[tier]));      // купленная кирка не пропадает
+        }
         if (!has(player, ShahtaMod.TABLET)) give(player, new ItemStack(ShahtaMod.TABLET));
         if (!has(player, ShahtaMod.LAPTOP)) give(player, new ItemStack(ShahtaMod.LAPTOP));
+        if (!has(player, ShahtaMod.REMOTE)) give(player, new ItemStack(ShahtaMod.REMOTE));
+        ShahtaData data = ShahtaData.get(player.server);
+        ShahtaData.Profile profile = data.profile(player.getUUID());
+        if (!profile.gotTv) {
+            give(player, new ItemStack(ShahtaMod.TV));
+            profile.gotTv = true;
+            data.setDirty();
+        }
+        if (!profile.gotBed) {
+            give(player, new ItemStack(Items.RED_BED));
+            give(player, new ItemStack(Items.CLOCK));
+            profile.gotBed = true;
+            data.setDirty();
+        }
     }
 
     private static void give(ServerPlayer player, ItemStack stack) {
@@ -228,9 +385,15 @@ public final class Shop {
         tag.putLong("money", p.money);
         tag.putInt("level", p.level());
         tag.putInt("reputation", p.reputation());
-        tag.putInt("bonus", p.bonus());
+        tag.putInt("bonus", bonus(data, p));
         tag.putInt("luck", data.luck);
+        tag.putInt("size", data.size);
+        tag.putInt("trader", data.trader);
+        tag.putInt("cooldown", data.cooldown);
         tag.put("perks", p.perks.copy());
+        tag.putBoolean("auto", p.autoSell);
+        tag.putBoolean("black", blackFriday(player));
+        tag.putLong("earned", p.earned);
         tag.putInt("spin", p.spin);
         tag.putIntArray("reels", p.reels);
         tag.putString("casinoText", p.casinoText);

@@ -17,6 +17,11 @@ public class ShahtaData extends SavedData {
         public long money;
         public long earned;
         public CompoundTag perks = new CompoundTag();
+        public CompoundTag enchants = new CompoundTag();
+        public boolean autoSell;
+        public boolean gotTv;
+        public boolean gotBed;
+        public int tier;
         // последняя игра в казино (не сохраняется)
         public int spin;
         public int[] reels = new int[0];
@@ -33,6 +38,8 @@ public class ShahtaData extends SavedData {
     public int luck;
     public boolean townBuilt;
     public int townY;
+    public int size, trader, cooldown;
+    public int mineVersion, townVersion;
     public long lastRefill;
     private final Map<UUID, Profile> profiles = new HashMap<>();
 
@@ -56,6 +63,11 @@ public class ShahtaData extends SavedData {
         data.luck = tag.getInt("luck");
         data.townBuilt = tag.getBoolean("townBuilt");
         data.townY = tag.getInt("townY");
+        data.size = tag.getInt("size");
+        data.trader = tag.getInt("trader");
+        data.cooldown = tag.getInt("cooldown");
+        data.mineVersion = tag.getInt("mineVersion");
+        data.townVersion = tag.getInt("townVersion");
         CompoundTag players = tag.getCompound("players");
         for (String key : players.getAllKeys()) {
             CompoundTag t = players.getCompound(key);
@@ -64,6 +76,11 @@ public class ShahtaData extends SavedData {
             p.money = t.getLong("money");
             p.earned = t.getLong("earned");
             p.perks = t.getCompound("perks");
+            p.enchants = t.getCompound("enchants");
+            p.autoSell = t.getBoolean("autoSell");
+            p.gotTv = t.getBoolean("gotTv");
+            p.gotBed = t.getBoolean("gotBed");
+            p.tier = t.getInt("tier");
             data.profiles.put(UUID.fromString(key), p);
         }
         return data;
@@ -78,6 +95,11 @@ public class ShahtaData extends SavedData {
         tag.putInt("luck", luck);
         tag.putBoolean("townBuilt", townBuilt);
         tag.putInt("townY", townY);
+        tag.putInt("size", size);
+        tag.putInt("trader", trader);
+        tag.putInt("cooldown", cooldown);
+        tag.putInt("mineVersion", mineVersion);
+        tag.putInt("townVersion", townVersion);
         CompoundTag players = new CompoundTag();
         profiles.forEach((uuid, p) -> {
             CompoundTag t = new CompoundTag();
@@ -85,6 +107,11 @@ public class ShahtaData extends SavedData {
             t.putLong("money", p.money);
             t.putLong("earned", p.earned);
             t.put("perks", p.perks.copy());
+            t.put("enchants", p.enchants.copy());
+            t.putBoolean("autoSell", p.autoSell);
+            t.putBoolean("gotTv", p.gotTv);
+            t.putBoolean("gotBed", p.gotBed);
+            t.putInt("tier", p.tier);
             players.put(uuid.toString(), t);
         });
         tag.put("players", players);

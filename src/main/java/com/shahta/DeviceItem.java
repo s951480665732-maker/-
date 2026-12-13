@@ -9,17 +9,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public class DeviceItem extends Item {
-    private final boolean laptop;
-
-    public DeviceItem(Properties properties, boolean laptop) {
+    public DeviceItem(Properties properties) {
         super(properties);
-        this.laptop = laptop;
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
-            Shop.sync(serverPlayer, laptop ? 2 : 1);
+            Shop.sync(serverPlayer, 1);
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
