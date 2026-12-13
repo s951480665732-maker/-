@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "shahta",
+  "version": "${version}",
+  "name": "Шахта",
+  "description": "Красивая шахта, планшет, ноутбук, магазин и чары",
+  "environment": "*",
+  "icon": "assets/shahta/icon.png",
+  "license": "MIT",
+  "entrypoints": {
+    "main": [
+      "com.shahta.ShahtaMod"
+    ],
+    "client": [
+      "com.shahta.client.ShahtaClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
