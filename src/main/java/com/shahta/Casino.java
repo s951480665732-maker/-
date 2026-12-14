@@ -7,7 +7,7 @@ import net.minecraft.util.RandomSource;
 public final class Casino {
     private Casino() {}
 
-    public static final int[] BETS = {10, 100, 500};
+    public static final int[] BETS = {10, 100, 500, 1000, 5000, 10000};
 
     public static void play(ServerPlayer player, ShahtaData.Profile profile, String arg) {
         String[] parts = arg.split(":");

@@ -9,5 +9,8 @@
   "item.shahta.ruby_pickaxe": "Ruby Pickaxe",
   "item.shahta.cosmic_pickaxe": "Cosmic Pickaxe",
   "enchantment.shahta.smelter": "Auto Smelt",
-  "enchantment.shahta.magnet": "Magnet"
+  "enchantment.shahta.magnet": "Magnet",
+  "item.shahta.infernal_pickaxe": "Infernal Pickaxe",
+  "item.shahta.divine_pickaxe": "Divine Pickaxe",
+  "enchantment.shahta.greed": "Greed"
 }

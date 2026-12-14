@@ -1,6 +1,7 @@
 package com.shahta.client;
 
 import com.shahta.Blocks2;
+import com.shahta.Catalog;
 import com.shahta.Payloads;
 import com.shahta.Week;
 import net.fabricmc.api.ClientModInitializer;
@@ -41,6 +42,7 @@ public class ShahtaClient implements ClientModInitializer {
             if (mc.level == null) return;
             long dayTime = mc.level.getDayTime();
             String date = "§f" + Week.DAYS[Week.day(dayTime)] + " " + Week.time(dayTime);
+            date = "§d[" + Catalog.TITLES[state.getInt("title")] + "] " + date;
             if (state.getBoolean("black")) date += " §c| ЧЁРНАЯ ПЯТНИЦА -" + Week.DISCOUNT + "%";
             graphics.drawCenteredString(mc.font, date, graphics.guiWidth() / 2, graphics.guiHeight() - 73, 0xFFFFFF);
         });

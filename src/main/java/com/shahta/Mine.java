@@ -42,7 +42,7 @@ public final class Mine {
             BlockPos o = new BlockPos(data.mineX, data.mineY, data.mineZ);
             buildHall(level, o);
             buildShell(level, o, data.size);
-            refill(level, o, data.size, data.luck);
+            refill(level, o, data);
             data.mineBuilt = true;
             data.mineVersion = VERSION;
             data.setDirty();
@@ -76,7 +76,7 @@ public final class Mine {
         }
         evacuate(level, o, data.size);
         data.lastRefill = now;
-        refill(level, o, data.size, data.luck);
+        refill(level, o, data);
         Shop.say(player, "Шахта обновлена!");
     }
 
@@ -87,7 +87,7 @@ public final class Mine {
         ServerLevel level = player.server.overworld();
         evacuate(level, o, data.size);
         buildShell(level, o, data.size);
-        refill(level, o, data.size, data.luck);
+        refill(level, o, data);
     }
 
     private static void set(ServerLevel level, BlockPos o, int x, int y, int z, BlockState state) {
@@ -184,18 +184,29 @@ public final class Mine {
         }
     }
 
-    private static void refill(ServerLevel level, BlockPos o, int size, int luck) {
+    private static void refill(ServerLevel level, BlockPos o, ShahtaData data) {
         RandomSource random = level.getRandom();
+        int size = data.size;
+        int luck = data.luck;
         int w = halfWidth(size);
         for (int z = 8; z <= 7 + length(size); z++) {
-            int oreChance = 22 + luck * 5 + (z - 8) / 6;      // чем дальше, тем богаче
+            int oreChance = Math.min(90, 22 + luck * 5 + (z - 8) / 6);      // чем дальше, тем богаче
             for (int x = -w; x <= w; x++) {
                 for (int y = 1; y <= HEIGHT; y++) {
                     Block block = random.nextInt(100) < oreChance ? randomOre(random, luck) : Blocks.STONE;
+                    if (random.nextInt(1000) < data.rare * 5) block = rareBlock(random);
                     set(level, o, x, y, z, block);
                 }
             }
         }
+    }
+
+    private static Block rareBlock(RandomSource random) {
+        int r = random.nextInt(10);
+        if (r < 4) return Blocks.IRON_BLOCK;
+        if (r < 7) return Blocks.GOLD_BLOCK;
+        if (r < 9) return Blocks.EMERALD_BLOCK;
+        return Blocks.DIAMOND_BLOCK;
     }
 
     private static Block randomOre(RandomSource random, int luck) {

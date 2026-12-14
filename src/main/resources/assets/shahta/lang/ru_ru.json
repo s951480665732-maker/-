@@ -9,5 +9,8 @@
   "item.shahta.ruby_pickaxe": "Рубиновая кирка",
   "item.shahta.cosmic_pickaxe": "Космическая кирка",
   "enchantment.shahta.smelter": "Автоплавка",
-  "enchantment.shahta.magnet": "Магнит"
+  "enchantment.shahta.magnet": "Магнит",
+  "item.shahta.infernal_pickaxe": "Адская кирка",
+  "item.shahta.divine_pickaxe": "Божественная кирка",
+  "enchantment.shahta.greed": "Жадность"
 }

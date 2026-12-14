@@ -67,6 +67,8 @@ public class ShahtaMod implements ModInitializer {
             entries.accept(Pickaxes.EMERALD);
             entries.accept(Pickaxes.RUBY);
             entries.accept(Pickaxes.COSMIC);
+            entries.accept(Pickaxes.INFERNAL);
+            entries.accept(Pickaxes.DIVINE);
         });
 
         PayloadTypeRegistry.playS2C().register(Payloads.Sync.TYPE, Payloads.Sync.CODEC);
@@ -111,12 +113,13 @@ public class ShahtaMod implements ModInitializer {
                 if (tick % 10 == 0) Shop.restoreEnchants(player);
                 if (tick % 40 == 0) Shop.applyPerks(player);
                 if (tick % 100 == 0) Shop.autoSell(player);
+                if (tick % 1200 == 0) Shop.payIncome(player);
             }
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayer serverPlayer) {
-                Loot.onBreak(serverPlayer, pos);
+                Loot.onBreak(serverPlayer, pos, state);
                 Drill.onBreak(serverPlayer, pos);
             }
         });

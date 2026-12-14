@@ -54,7 +54,29 @@ public final class Town {
             data.townVersion = VERSION;
             data.setDirty();
         }
-        return new BlockPos(spawn.getX(), data.townY, spawn.getZ());
+        BlockPos center = new BlockPos(spawn.getX(), data.townY, spawn.getZ());
+        if (!data.stallsBuilt) {
+            stall(level, center, 9, 3, "Продавец", VillagerProfession.LEATHERWORKER, 8);
+            stall(level, center, -9, 3, "Бизнесмен", VillagerProfession.CARTOGRAPHER, 9);
+            data.stallsBuilt = true;
+            data.setDirty();
+        }
+        return center;
+    }
+
+    /** Палатка с навесом у дороги. */
+    private static void stall(ServerLevel level, BlockPos c, int x, int z, String name,
+                              VillagerProfession profession, int site) {
+        for (int dx : new int[]{-1, 1}) {
+            for (int y = 1; y <= 2; y++) set(level, c, x + dx, y, z + 1, Blocks.OAK_FENCE);
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                set(level, c, x + dx, 3, z + dz, dx == 0 ? Blocks.WHITE_WOOL : Blocks.RED_WOOL);
+            }
+        }
+        set(level, c, x + 1, 1, z, Blocks.BARREL);
+        npc(level, c.offset(x, 1, z), 180f, name, profession, site);
     }
 
     /** true, если это наш NPC (тогда обычная торговля жителя не открывается). */

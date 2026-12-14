@@ -1,3 +1,6 @@
 {
-  "parent": "shahta:block/tv_on"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "shahta:item/tv"
+  }
 }

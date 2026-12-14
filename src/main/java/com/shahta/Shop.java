@@ -13,6 +13,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +30,8 @@ public final class Shop {
 
     public static final ResourceKey<Enchantment> SMELTER =
             ResourceKey.create(Registries.ENCHANTMENT, ShahtaMod.id("smelter"));
+    public static final ResourceKey<Enchantment> GREED =
+            ResourceKey.create(Registries.ENCHANTMENT, ShahtaMod.id("greed"));
     public static final ResourceKey<Enchantment> MAGNET =
             ResourceKey.create(Registries.ENCHANTMENT, ShahtaMod.id("magnet"));
 
@@ -52,6 +55,7 @@ public final class Shop {
             case "mending" -> Enchantments.MENDING;
             case "smelter" -> SMELTER;
             case "magnet" -> MAGNET;
+            case "greed" -> GREED;
             default -> null;
         };
     }
@@ -73,6 +77,9 @@ public final class Shop {
             case "perk" -> { if (laptop) buyPerk(player, profile, arg); }
             case "mineup" -> buyMineUpgrade(player, data, profile, arg);
             case "food" -> buyFood(player, profile, arg);
+            case "buy" -> buyGoods(player, profile, arg);
+            case "biz" -> { if (laptop) buyBusiness(player, profile, arg); }
+            case "title" -> { if (laptop) buyTitle(player, profile); }
             case "refill" -> Mine.refillByPlayer(player);
             case "casino" -> Casino.play(player, profile, arg);
             case "mine" -> Mine.teleportToMine(player);
@@ -113,6 +120,7 @@ public final class Shop {
             int level = switch (key) {
                 case "size" -> data.size;
                 case "luck" -> data.luck;
+                case "rare" -> data.rare;
                 case "trader" -> data.trader;
                 default -> data.cooldown;
             };
@@ -127,11 +135,70 @@ public final class Shop {
                     Mine.expand(player);
                 }
                 case "luck" -> data.luck++;
+                case "rare" -> data.rare++;
                 case "trader" -> data.trader++;
                 default -> data.cooldown++;
             }
             say(player, up.name() + ": " + (level + 1));
         }
+    }
+
+    private static void buyGoods(ServerPlayer player, ShahtaData.Profile profile, String index) {
+        for (int i = 0; i < Catalog.GOODS.length; i++) {
+            if (!index.equals(String.valueOf(i))) continue;
+            Catalog.Goods goods = Catalog.GOODS[i];
+            if (!pay(player, profile, goods.price())) return;
+            if (goods.pet() == null) {
+                give(player, new ItemStack(goods.icon(), goods.count()));
+            } else {
+                TamableAnimal pet = goods.pet().create(player.serverLevel());
+                if (pet == null) return;
+                pet.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0f);
+                pet.tame(player);
+                pet.setPersistenceRequired();
+                player.serverLevel().addFreshEntity(pet);
+            }
+            say(player, "Куплено: " + goods.name());
+        }
+    }
+
+    private static void buyBusiness(ServerPlayer player, ShahtaData.Profile profile, String key) {
+        for (Catalog.Business business : Catalog.BUSINESSES) {
+            Catalog.Upgrade up = business.upgrade();
+            if (!up.key().equals(key)) continue;
+            int next = profile.business.getInt(key) + 1;
+            if (next > up.max()) {
+                say(player, "Уже максимум");
+                return;
+            }
+            if (!pay(player, profile, up.price(next))) return;
+            profile.business.putInt(key, next);
+            say(player, up.name() + ": уровень " + next);
+        }
+    }
+
+    private static void buyTitle(ServerPlayer player, ShahtaData.Profile profile) {
+        int next = profile.title + 1;
+        if (next >= Catalog.TITLES.length) return;
+        if (!pay(player, profile, Catalog.TITLE_PRICES[next])) return;
+        profile.title = next;
+        say(player, "Новый титул: " + Catalog.TITLES[next]);
+    }
+
+    /** Раз в минуту бизнесы приносят деньги. */
+    public static void payIncome(ServerPlayer player) {
+        ShahtaData data = ShahtaData.get(player.server);
+        ShahtaData.Profile profile = data.profile(player.getUUID());
+        long income = 0;
+        for (Catalog.Business business : Catalog.BUSINESSES) {
+            income += (long) business.income() * profile.business.getInt(business.upgrade().key());
+        }
+        if (income == 0) return;
+        profile.money += income;
+        profile.earned += income;
+        data.setDirty();
+        say(player, "Бизнес принёс +" + income + " $");
+        sync(player, 0);
     }
 
     private static void buyFood(ServerPlayer player, ShahtaData.Profile profile, String index) {
@@ -390,6 +457,9 @@ public final class Shop {
         tag.putInt("size", data.size);
         tag.putInt("trader", data.trader);
         tag.putInt("cooldown", data.cooldown);
+        tag.putInt("rare", data.rare);
+        tag.putInt("title", p.title);
+        tag.put("business", p.business.copy());
         tag.put("perks", p.perks.copy());
         tag.putBoolean("auto", p.autoSell);
         tag.putBoolean("black", blackFriday(player));

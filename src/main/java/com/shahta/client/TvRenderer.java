@@ -34,12 +34,18 @@ public class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(TvBlock.FACING).toYRot()));
-        pose.translate(0, 0, 0.127);          // чуть перед экраном
-        pose.scale(0.011f, -0.011f, 0.011f);
-        line(pose, buffers, "При продаже:", -20, 0xFFFFFF);
-        line(pose, buffers, value + " $", -6, 0xFFD24A);
-        line(pose, buffers, auto ? "Авто: ВКЛ" : "Авто: ВЫКЛ", 12, auto ? 0x66FF66 : 0xAAAAAA);
+        pose.translate(0, 0.625, 0.127);      // центр большого экрана, чуть перед ним
+        pose.scale(0.022f, -0.022f, 0.022f);
+        line(pose, buffers, "При продаже дадут:", -28, 0xFFFFFF);
+        line(pose, buffers, value + " $", -14, 0xFFD24A);
+        line(pose, buffers, "Баланс: " + ShahtaClient.state.getLong("money") + " $", 4, 0x7FD7FF);
+        line(pose, buffers, auto ? "Авто-продажа: ВКЛ" : "Авто-продажа: ВЫКЛ", 18, auto ? 0x66FF66 : 0xAAAAAA);
         pose.popPose();
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(TvBlockEntity tv) {
+        return true;       // экран больше одного блока
     }
 
     private void line(PoseStack pose, MultiBufferSource buffers, String text, int y, int color) {

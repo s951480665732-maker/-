@@ -22,6 +22,8 @@ public class ShahtaData extends SavedData {
         public boolean gotTv;
         public boolean gotBed;
         public int tier;
+        public int title;
+        public CompoundTag business = new CompoundTag();
         // последняя игра в казино (не сохраняется)
         public int spin;
         public int[] reels = new int[0];
@@ -38,7 +40,8 @@ public class ShahtaData extends SavedData {
     public int luck;
     public boolean townBuilt;
     public int townY;
-    public int size, trader, cooldown;
+    public int size, trader, cooldown, rare;
+    public boolean stallsBuilt;
     public int mineVersion, townVersion;
     public long lastRefill;
     private final Map<UUID, Profile> profiles = new HashMap<>();
@@ -66,6 +69,8 @@ public class ShahtaData extends SavedData {
         data.size = tag.getInt("size");
         data.trader = tag.getInt("trader");
         data.cooldown = tag.getInt("cooldown");
+        data.rare = tag.getInt("rare");
+        data.stallsBuilt = tag.getBoolean("stallsBuilt");
         data.mineVersion = tag.getInt("mineVersion");
         data.townVersion = tag.getInt("townVersion");
         CompoundTag players = tag.getCompound("players");
@@ -81,6 +86,8 @@ public class ShahtaData extends SavedData {
             p.gotTv = t.getBoolean("gotTv");
             p.gotBed = t.getBoolean("gotBed");
             p.tier = t.getInt("tier");
+            p.title = t.getInt("title");
+            p.business = t.getCompound("business");
             data.profiles.put(UUID.fromString(key), p);
         }
         return data;
@@ -98,6 +105,8 @@ public class ShahtaData extends SavedData {
         tag.putInt("size", size);
         tag.putInt("trader", trader);
         tag.putInt("cooldown", cooldown);
+        tag.putInt("rare", rare);
+        tag.putBoolean("stallsBuilt", stallsBuilt);
         tag.putInt("mineVersion", mineVersion);
         tag.putInt("townVersion", townVersion);
         CompoundTag players = new CompoundTag();
@@ -112,6 +121,8 @@ public class ShahtaData extends SavedData {
             t.putBoolean("gotTv", p.gotTv);
             t.putBoolean("gotBed", p.gotBed);
             t.putInt("tier", p.tier);
+            t.putInt("title", p.title);
+            t.put("business", p.business.copy());
             players.put(uuid.toString(), t);
         });
         tag.put("players", players);
