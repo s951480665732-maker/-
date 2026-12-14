@@ -116,6 +116,7 @@ public final class Catalog {
             new Upgrade("trader", "Торговец +5%", 10, 1200),
             new Upgrade("cooldown", "Быстрое обновление", 3, 800)
     };
+    public static final Upgrade LUCK = MINE_UPGRADES[1];
 
     /** Сколько дадут за всё, что можно продать. */
     public static long value(Container inventory, int bonus) {
