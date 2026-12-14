@@ -68,9 +68,11 @@ public final class Catalog {
             new Upgrade("water", "Дыхание", 1, 800)
     };
 
+    public static final Upgrade LUCK = new Upgrade("luck", "Богатство руды", 5, 1000);
+
     public static final Upgrade[] MINE_UPGRADES = {
             new Upgrade("size", "Размер шахты", 4, 1500),
-            new Upgrade("luck", "Богатство руды", 5, 1000),
+            LUCK,
             new Upgrade("trader", "Торговец +5%", 5, 1200),
             new Upgrade("cooldown", "Быстрое обновление", 3, 800)
     };
